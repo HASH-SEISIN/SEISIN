@@ -1,6 +1,8 @@
 # Seisin
 
-`SeisinEscrow` holds bridged TAO for a payee on Robinhood Chain. The payer releases it, the payee declines, or the payer refunds at the deadline.
+Seisin holds a payment in bridged TAO until the payer releases it. The payee can decline. The payer can refund at or after the deadline.
+
+The market asset is separate. `$SEISIN` does not sit in the escrow, and the escrow does not price it.
 
 | | |
 |---|---|
@@ -9,9 +11,22 @@
 | SDK | https://github.com/HASH-SEISIN/SDK-SEISIN |
 | License | MIT |
 
-This repository is the contract and its tests. It does not hold keys and it does not send transactions. It does not publish a balance. Read `locked()` and `outstanding()` on the contract.
+This repository is the escrow contract and its tests. It does not hold keys and it does not send transactions. It does not publish a balance. Read `locked()` and `outstanding()` on the contract.
 
-## Deployed
+## $SEISIN
+
+Market asset on Robinhood Chain, launched on [PONS](https://ponsfamily.com/launchpad/0x0a833a4d5943e248dd3b1e64643d2911c46f92e5).
+
+| | |
+|---|---|
+| Symbol | SEISIN |
+| Chain | Robinhood Chain, id 4663 |
+| Contract | [`0x0A833a4d5943e248dd3b1e64643d2911c46f92E5`](https://robinhoodchain.blockscout.com/address/0x0A833a4d5943e248dd3b1e64643d2911c46f92E5) |
+| Decimals | 18 |
+
+Its source is not in this repository. `SeisinEscrow` accounts for bridged TAO, not for SEISIN.
+
+## Escrow
 
 | | |
 |---|---|
@@ -21,7 +36,7 @@ This repository is the contract and its tests. It does not hold keys and it does
 | Gas | ETH |
 | Creation | [`0x82c2eb5c309bcfcb78b152d762550068a31e6b25c3a7bd8e7056c4d9e417fbb3`](https://robinhoodchain.blockscout.com/tx/0x82c2eb5c309bcfcb78b152d762550068a31e6b25c3a7bd8e7056c4d9e417fbb3), block 139290435 |
 
-The constructor takes the token address. On chain 4663 that token is the address above. The constant `SeisinTao.TAO` records the same address. The contract does not accept ETH.
+The constructor takes the token address. On chain 4663 that token is bridged TAO. The constant `SeisinTao.TAO` records the same address. The contract does not accept ETH.
 
 ## Calls
 
@@ -40,24 +55,23 @@ The constructor takes the token address. On chain 4663 that token is the address
 
 TAO sent straight to the contract, not through `open`, is not a claim. The contract has no function that withdraws it. `booksMatch` stays true while the balance is at least `locked`.
 
-`open` checks that the token balance rises by the full amount. A short transfer or a `false` return rolls the claim back. `release`, `decline`, and `refund` trust `transfer` on the way out, then check the books. A token that keeps a fee would underpay the recipient and the claim would still close.
+`open` rejects a short transfer and a `false` return. `release`, `decline`, and `refund` trust `transfer` on the way out, then check the books. A token that keeps a fee would underpay the recipient, and the claim would still close.
 
-The deployed token is the verified contract `BurnMintERC20`. It is not a proxy. Its `transfer` is OpenZeppelin's, which moves the full amount and returns `true`. `maxSupply()` is 0, so that cap is off. `getCCIPAdmin()` is `0xADF60fcC63217961c931d57f1dCE2C5d70Af3546`, and that address holds the default admin role. `mint` requires `MINTER_ROLE`. `burnFrom` requires `BURNER_ROLE` and then spends allowance. This escrow never approves a spender. A minter can still mint extra tokens to the escrow. Extra tokens are not a claim.
+Bridged TAO is the verified contract `BurnMintERC20`. It is not a proxy. Its `transfer` moves the full amount. `maxSupply()` is 0. `getCCIPAdmin()` is `0xADF60fcC63217961c931d57f1dCE2C5d70Af3546`, and that address holds the default admin role. `mint` requires `MINTER_ROLE`. `burnFrom` requires `BURNER_ROLE` and then spends allowance. This escrow never approves a spender. A minter can still mint extra TAO to the escrow. Extra tokens are not a claim.
 
-The contract does not reject a payee set to itself. `release` to the escrow leaves the balance there and sets `locked` to zero. It also does not reject the token as payee. `release` then credits the token contract and the escrow balance falls to zero. The SDK refuses those two addresses. This contract does not.
+The contract does not reject a payee set to itself, to bridged TAO, or to `$SEISIN`. `release` to the escrow leaves the TAO there and sets `locked` to zero. `release` to either token credits that token contract. The SDK refuses those addresses. This contract does not.
 
-Limits and the checks that pin them are in `SECURITY.md`.
+The limits, and the tests that pin them, are in `SECURITY.md`.
 
 The chain stores the payer, the payee, the amount, the deadline, and the terms hash. The terms text stays off chain. Keep the salt. Without it, `termsMatch` cannot be shown later.
 
-There is no arbiter. If the payer never calls `release`, the payee is unpaid until the payee calls `decline`, or until the payer calls `refund` at the deadline.
+There is no arbiter. If the payer never calls `release`, the payee is unpaid until the payee calls `decline`, or until the payer calls `refund` at or after the deadline.
 
 ## Not in this repository
 
 - A Finney SS58 address cannot be the payee. The payee is an `0x` address on chain 4663.
 - This is not the Bittensor SDK, and it does not send Subtensor extrinsics.
 - No hosted API. Calldata for the four calls is in [SDK-SEISIN](https://github.com/HASH-SEISIN/SDK-SEISIN).
-- The SEISIN market asset [`0x0a833a4d5943e248dd3b1e64643d2911c46f92e5`](https://robinhoodchain.blockscout.com/address/0x0a833a4d5943e248dd3b1e64643d2911c46f92e5) is a different contract. Its name and symbol are SEISIN, 18 decimals. It is not the token this escrow accounts for, and its source is not in this repository.
 - No audit is claimed here. Read the contract.
 
 ## Tests
@@ -70,4 +84,4 @@ python3 script/match_runtime.py
 
 The tests use `test/MockTao.sol`, an 18-decimal stand-in. They do not touch mainnet.
 
-`script/match_runtime.py` compiles this source and reads the runtime code at the address above. The compiler leaves the token address as zeros. The script accepts a difference only where those zeros are the bridged TAO address. It sends no transaction. Solidity 0.8.26, optimizer 200 runs, Cancun, as in `foundry.toml`.
+`script/match_runtime.py` compiles this source and reads the runtime code at the escrow address. The compiler leaves the token address as zeros. The script accepts a difference only where those zeros are the bridged TAO address. It sends no transaction. Solidity 0.8.26, optimizer 200 runs, Cancun, as in `foundry.toml`.

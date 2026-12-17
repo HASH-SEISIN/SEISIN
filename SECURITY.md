@@ -22,7 +22,9 @@ The token on chain 4663 is the verified `BurnMintERC20` at `0xf3081494B87e8D5fb7
 
 TAO sent to the contract outside `open` is not a claim. Nothing withdraws it. `booksMatch` stays true while the balance is at least `locked`.
 
-The contract does not reject a payee set to itself. `release` to the escrow leaves the balance there and sets `locked` to zero. It does not reject the token as payee either. That `release` credits the token contract, and the escrow balance falls to zero. The SDK refuses those two addresses. This contract does not.
+The contract does not reject a payee set to itself, to bridged TAO, or to the SEISIN market asset `0x0A833a4d5943e248dd3b1e64643d2911c46f92E5`. `release` to the escrow leaves the TAO there and sets `locked` to zero. `release` to either token credits that token, and the escrow balance falls. The SDK refuses those addresses. This contract does not.
+
+SEISIN is not the token this escrow accounts for. Its source is not in this repository.
 
 There is no arbiter. After the deadline the payer can still `release`, and the payee can still `decline`, until one of them closes the claim.
 
