@@ -16,11 +16,13 @@ The contract rejects ETH. `locked` and `outstanding` move by the same amount. `b
 
 ## What it does not enforce
 
-`transfer` on the way out is trusted. The contract checks the books after the send. It does not check that the recipient's balance rose by the amount. A token that keeps a fee underpays the recipient, and the claim still closes. `test_shortOutgoingTransferStillCloses` pins that. The deployed token has no `fee`, `tax`, `owner`, or `paused` function.
+`transfer` on the way out is trusted. The contract checks the books after the send. It does not check that the recipient's balance rose by the amount. A token that keeps a fee underpays the recipient, and the claim still closes. `test_shortOutgoingTransferStillCloses` pins that. `test_shortIncomingTransferRollsBack` and `test_falseReturnRollsBack` pin the opposite direction: a short credit or a `false` return does not leave a claim. `test_reenterDuringPullRollsBack` pins the same rollback when the token calls back into `release` during `transferFrom`.
+
+The token on chain 4663 is the verified `BurnMintERC20` at `0xf3081494B87e8D5fb7960f066E931D1D0e6E3d67`. The EIP-1967 implementation and admin slots are zero. Its verified `transfer` is OpenZeppelin's full-amount transfer. `maxSupply()` is 0. `getCCIPAdmin()` is `0xADF60fcC63217961c931d57f1dCE2C5d70Af3546`, which holds the default admin role and does not itself hold `MINTER_ROLE` or `BURNER_ROLE`. A stranger's `mint`, `burnFrom`, and `grantMintAndBurnRoles` revert. `burn(address,uint256)` calls `burnFrom`, and that spends allowance. This escrow never approves a spender, so that burn does not reach its balance. A minter can mint extra tokens to the escrow. Extra tokens are not a claim.
 
 TAO sent to the contract outside `open` is not a claim. Nothing withdraws it. `booksMatch` stays true while the balance is at least `locked`.
 
-The contract does not reject a payee set to itself or to the token. `release` to either address leaves the balance in the contract with `locked` at zero. The SDK refuses those two addresses. This contract does not.
+The contract does not reject a payee set to itself. `release` to the escrow leaves the balance there and sets `locked` to zero. It does not reject the token as payee either. That `release` credits the token contract, and the escrow balance falls to zero. The SDK refuses those two addresses. This contract does not.
 
 There is no arbiter. After the deadline the payer can still `release`, and the payee can still `decline`, until one of them closes the claim.
 

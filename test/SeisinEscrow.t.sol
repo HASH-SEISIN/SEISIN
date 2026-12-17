@@ -39,6 +39,55 @@ contract SkimTao {
     }
 }
 
+contract ScriptedTao {
+    enum Mode {
+        Normal,
+        Reenter,
+        Short,
+        FalseReturn
+    }
+
+    Mode public mode;
+    SeisinEscrow public box;
+    uint256 public attackId;
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+
+    function mint(address to, uint256 amount) external {
+        balanceOf[to] += amount;
+    }
+
+    function approve(address spender, uint256 amount) external returns (bool) {
+        allowance[msg.sender][spender] = amount;
+        return true;
+    }
+
+    function arm(Mode mode_, SeisinEscrow box_, uint256 id) external {
+        mode = mode_;
+        box = box_;
+        attackId = id;
+    }
+
+    function transfer(address to, uint256 amount) external returns (bool) {
+        balanceOf[msg.sender] -= amount;
+        balanceOf[to] += amount;
+        return true;
+    }
+
+    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+        uint256 allowed = allowance[from][msg.sender];
+        if (allowed != type(uint256).max) {
+            require(allowed >= amount, "allowance");
+            allowance[from][msg.sender] = allowed - amount;
+        }
+        if (mode == Mode.Reenter) box.release(attackId);
+        require(balanceOf[from] >= amount, "balance");
+        balanceOf[from] -= amount;
+        balanceOf[to] += mode == Mode.Short ? amount - 1 : amount;
+        return mode != Mode.FalseReturn;
+    }
+}
+
 contract GreedyPayee {
     SeisinEscrow internal immutable ESCROW;
     uint256 internal target;
@@ -273,6 +322,48 @@ contract SeisinEscrowTest is Test {
         assertEq(escrow.locked(), 0);
         assertEq(tao.balanceOf(address(escrow)), UNIT);
         assertTrue(escrow.booksMatch());
+    }
+
+    function test_releaseToTheTokenCreditsTheToken() public {
+        vm.prank(payer);
+        uint256 id = escrow.open(address(tao), UNIT, termsHash, deadline);
+        vm.prank(payer);
+        escrow.release(id);
+        assertEq(escrow.locked(), 0);
+        assertEq(tao.balanceOf(address(escrow)), 0);
+        assertEq(tao.balanceOf(address(tao)), UNIT);
+        assertTrue(escrow.booksMatch());
+    }
+
+    function _scripted(ScriptedTao.Mode mode) internal returns (ScriptedTao token, SeisinEscrow box) {
+        token = new ScriptedTao();
+        box = new SeisinEscrow(address(token));
+        token.mint(payer, UNIT);
+        vm.prank(payer);
+        token.approve(address(box), UNIT);
+        token.arm(mode, box, 0);
+    }
+
+    function _openRollsBack(ScriptedTao.Mode mode) internal {
+        (ScriptedTao token, SeisinEscrow box) = _scripted(mode);
+        vm.prank(payer);
+        vm.expectRevert(abi.encodeWithSelector(SeisinEscrow.TransferFailed.selector, payer, UNIT));
+        box.open(payee, UNIT, termsHash, deadline);
+        assertEq(box.nextId(), 0);
+        assertEq(token.balanceOf(payer), UNIT);
+        assertEq(token.balanceOf(address(box)), 0);
+    }
+
+    function test_shortIncomingTransferRollsBack() public {
+        _openRollsBack(ScriptedTao.Mode.Short);
+    }
+
+    function test_falseReturnRollsBack() public {
+        _openRollsBack(ScriptedTao.Mode.FalseReturn);
+    }
+
+    function test_reenterDuringPullRollsBack() public {
+        _openRollsBack(ScriptedTao.Mode.Reenter);
     }
 
     function test_shortOutgoingTransferStillCloses() public {

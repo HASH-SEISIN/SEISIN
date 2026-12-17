@@ -23,7 +23,7 @@ The constructor takes the token address. On chain 4663 that token is the address
 | `open(payee, amount, termsHash, deadline)` | payer | pulls approved TAO and opens a claim |
 | `release(id)` | payer | pays the payee |
 | `decline(id)` | payee | returns the TAO to the payer |
-| `refund(id)` | payer, after the deadline | returns the TAO to the payer |
+| `refund(id)` | payer, at or after the deadline | returns the TAO to the payer |
 | `termsMatch(id, terms, salt)` | anyone | checks `keccak256(salt ++ terms)` against the stored hash |
 | `booksMatch()` | anyone | `locked == outstanding` and the token balance covers both |
 
@@ -33,15 +33,17 @@ The constructor takes the token address. On chain 4663 that token is the address
 
 TAO sent straight to the contract, not through `open`, is not a claim. The contract has no function that withdraws it. `booksMatch` stays true while the balance is at least `locked`.
 
-`open` checks that the token balance rises by the full amount. `release`, `decline`, and `refund` trust `transfer` on the way out, then check the books. A token that keeps a fee would underpay the recipient and the claim would still close. The deployed token has no `fee`, `tax`, `owner`, or `paused` function.
+`open` checks that the token balance rises by the full amount. A short transfer or a `false` return rolls the claim back. `release`, `decline`, and `refund` trust `transfer` on the way out, then check the books. A token that keeps a fee would underpay the recipient and the claim would still close.
 
-The contract does not reject a payee set to itself or to the token. `release` to either address leaves the balance in the contract with `locked` at zero. The SDK refuses those two addresses. This contract does not.
+The deployed token is the verified contract `BurnMintERC20`. It is not a proxy. Its `transfer` is OpenZeppelin's, which moves the full amount and returns `true`. `maxSupply()` is 0, so that cap is off. `getCCIPAdmin()` is `0xADF60fcC63217961c931d57f1dCE2C5d70Af3546`, and that address holds the default admin role. `mint` requires `MINTER_ROLE`. `burnFrom` requires `BURNER_ROLE` and then spends allowance. This escrow never approves a spender. A minter can still mint extra tokens to the escrow. Extra tokens are not a claim.
+
+The contract does not reject a payee set to itself. `release` to the escrow leaves the balance there and sets `locked` to zero. It also does not reject the token as payee. `release` then credits the token contract and the escrow balance falls to zero. The SDK refuses those two addresses. This contract does not.
 
 Limits and the checks that pin them are in `SECURITY.md`.
 
 The chain stores the payer, the payee, the amount, the deadline, and the terms hash. The terms text stays off chain. Keep the salt. Without it, `termsMatch` cannot be shown later.
 
-There is no arbiter. If the payer never calls `release`, the payee is unpaid until the payee calls `decline`, or until the payer calls `refund` after the deadline.
+There is no arbiter. If the payer never calls `release`, the payee is unpaid until the payee calls `decline`, or until the payer calls `refund` at the deadline.
 
 ## Not in this repository
 
