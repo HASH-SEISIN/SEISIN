@@ -5,6 +5,40 @@ import {Test} from "forge-std/Test.sol";
 import {SeisinEscrow} from "../src/SeisinEscrow.sol";
 import {MockTao} from "./MockTao.sol";
 
+/// transfer credits one wei less than it debits. transferFrom moves the full amount.
+contract SkimTao {
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+
+    function mint(address to, uint256 amount) external {
+        balanceOf[to] += amount;
+    }
+
+    function approve(address spender, uint256 amount) external returns (bool) {
+        allowance[msg.sender][spender] = amount;
+        return true;
+    }
+
+    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+        uint256 allowed = allowance[from][msg.sender];
+        if (allowed != type(uint256).max) {
+            require(allowed >= amount, "allowance");
+            allowance[from][msg.sender] = allowed - amount;
+        }
+        require(balanceOf[from] >= amount, "balance");
+        balanceOf[from] -= amount;
+        balanceOf[to] += amount;
+        return true;
+    }
+
+    function transfer(address to, uint256 amount) external returns (bool) {
+        require(amount > 0 && balanceOf[msg.sender] >= amount, "balance");
+        balanceOf[msg.sender] -= amount;
+        balanceOf[to] += amount - 1;
+        return true;
+    }
+}
+
 contract GreedyPayee {
     SeisinEscrow internal immutable ESCROW;
     uint256 internal target;
@@ -220,5 +254,40 @@ contract SeisinEscrowTest is Test {
         assertEq(escrow.locked(), 0);
         assertEq(tao.balanceOf(address(escrow)), 0);
         assertEq(tao.balanceOf(payer) + tao.balanceOf(payee), 10 * UNIT);
+    }
+
+    function test_directTransferIsNotAClaim() public {
+        vm.prank(payer);
+        tao.transfer(address(escrow), UNIT);
+        assertEq(escrow.locked(), 0);
+        assertEq(escrow.nextId(), 0);
+        assertEq(tao.balanceOf(address(escrow)), UNIT);
+        assertTrue(escrow.booksMatch());
+    }
+
+    function test_releaseToTheEscrowSticksTheBalance() public {
+        vm.prank(payer);
+        uint256 id = escrow.open(address(escrow), UNIT, termsHash, deadline);
+        vm.prank(payer);
+        escrow.release(id);
+        assertEq(escrow.locked(), 0);
+        assertEq(tao.balanceOf(address(escrow)), UNIT);
+        assertTrue(escrow.booksMatch());
+    }
+
+    function test_shortOutgoingTransferStillCloses() public {
+        SkimTao skim = new SkimTao();
+        SeisinEscrow box = new SeisinEscrow(address(skim));
+        skim.mint(payer, UNIT);
+        vm.prank(payer);
+        skim.approve(address(box), UNIT);
+        vm.prank(payer);
+        uint256 id = box.open(payee, UNIT, termsHash, deadline);
+        vm.prank(payer);
+        box.release(id);
+        assertEq(skim.balanceOf(payee), UNIT - 1);
+        assertEq(skim.balanceOf(address(box)), 0);
+        assertEq(box.locked(), 0);
+        assertTrue(box.booksMatch());
     }
 }
