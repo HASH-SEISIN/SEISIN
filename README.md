@@ -38,6 +38,8 @@ Its source is not in this repository. `SeisinEscrow` accounts for bridged TAO, n
 
 The constructor takes the token address. On chain 4663 that token is bridged TAO. The constant `SeisinTao.TAO` records the same address. The contract does not accept ETH.
 
+The comment on that constant names ForeverMoney. The comment is part of the deployed bytecode, so the source keeps it. The token's `name()` is Bittensor and its `symbol()` is TAO. It is not native Finney TAO.
+
 ## Calls
 
 | Call | Who | Effect |
@@ -71,7 +73,7 @@ There is no arbiter. If the payer never calls `release`, the payee is unpaid unt
 
 - A Finney SS58 address cannot be the payee. The payee is an `0x` address on chain 4663.
 - This is not the Bittensor SDK, and it does not send Subtensor extrinsics.
-- No hosted API. Calldata for the four calls is in [SDK-SEISIN](https://github.com/HASH-SEISIN/SDK-SEISIN).
+- No hosted API. Unsigned calldata is in [SDK-SEISIN](https://github.com/HASH-SEISIN/SDK-SEISIN).
 - No audit is claimed here. Read the contract.
 
 ## Tests
