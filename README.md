@@ -1,18 +1,25 @@
 # Seisin
 
-`SeisinEscrow` holds bridged TAO for a payee on Robinhood Chain. The payer releases it, the payee declines, or the payer refunds after the deadline.
+`SeisinEscrow` holds bridged TAO for a payee on Robinhood Chain. The payer releases it, the payee declines, or the payer refunds at the deadline.
 
-This repository is the contract and its tests. It does not hold keys and it does not send transactions.
+| | |
+|---|---|
+| Site | https://hash-seisin.xyz |
+| App | https://hash-seisin.xyz/app |
+| SDK | https://github.com/HASH-SEISIN/SDK-SEISIN |
+| License | MIT |
+
+This repository is the contract and its tests. It does not hold keys and it does not send transactions. It does not publish a balance. Read `locked()` and `outstanding()` on the contract.
 
 ## Deployed
 
 | | |
 |---|---|
 | Chain | Robinhood Chain, id 4663 |
-| Contract | `0x8c825f208348ac3f25176484ba6a416d0c7417a7` |
-| Token | bridged TAO `0xf3081494B87e8D5fb7960f066E931D1D0e6E3d67`, 18 decimals |
+| Contract | [`0x8c825f208348ac3f25176484ba6a416d0c7417a7`](https://robinhoodchain.blockscout.com/address/0x8c825f208348ac3f25176484ba6a416d0c7417a7) |
+| Token | bridged TAO [`0xf3081494B87e8D5fb7960f066E931D1D0e6E3d67`](https://robinhoodchain.blockscout.com/address/0xf3081494B87e8D5fb7960f066E931D1D0e6E3d67), symbol TAO, 18 decimals |
 | Gas | ETH |
-| Creation | `0x82c2eb5c309bcfcb78b152d762550068a31e6b25c3a7bd8e7056c4d9e417fbb3`, block 139290435 |
+| Creation | [`0x82c2eb5c309bcfcb78b152d762550068a31e6b25c3a7bd8e7056c4d9e417fbb3`](https://robinhoodchain.blockscout.com/tx/0x82c2eb5c309bcfcb78b152d762550068a31e6b25c3a7bd8e7056c4d9e417fbb3), block 139290435 |
 
 The constructor takes the token address. On chain 4663 that token is the address above. The constant `SeisinTao.TAO` records the same address. The contract does not accept ETH.
 
@@ -49,7 +56,8 @@ There is no arbiter. If the payer never calls `release`, the payee is unpaid unt
 
 - A Finney SS58 address cannot be the payee. The payee is an `0x` address on chain 4663.
 - This is not the Bittensor SDK, and it does not send Subtensor extrinsics.
-- No hosted API. Calldata for the four calls lives in the separate SDK repository.
+- No hosted API. Calldata for the four calls is in [SDK-SEISIN](https://github.com/HASH-SEISIN/SDK-SEISIN).
+- The SEISIN market asset [`0x0a833a4d5943e248dd3b1e64643d2911c46f92e5`](https://robinhoodchain.blockscout.com/address/0x0a833a4d5943e248dd3b1e64643d2911c46f92e5) is a different contract. Its name and symbol are SEISIN, 18 decimals. It is not the token this escrow accounts for, and its source is not in this repository.
 - No audit is claimed here. Read the contract.
 
 ## Tests
