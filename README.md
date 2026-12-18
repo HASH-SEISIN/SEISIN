@@ -69,6 +69,10 @@ The chain stores the payer, the payee, the amount, the deadline, and the terms h
 
 There is no arbiter. If the payer never calls `release`, the payee is unpaid until the payee calls `decline`, or until the payer calls `refund` at or after the deadline.
 
+## Recorded open
+
+One `open` is written in [`proof/opened-141407937.md`](proof/opened-141407937.md). The file keeps the transaction, the terms, and the salt. It is not a balance. Read `locked()` and `outstanding()` on the contract.
+
 ## Not in this repository
 
 - A Finney SS58 address cannot be the payee. The payee is an `0x` address on chain 4663.
