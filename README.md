@@ -77,7 +77,7 @@ One `open` is written in [`proof/opened-141407937.md`](proof/opened-141407937.md
 
 - A Finney SS58 address cannot be the payee. The payee is an `0x` address on chain 4663.
 - This is not the Bittensor SDK, and it does not send Subtensor extrinsics.
-- This repository does not host an API. Keyed escrow routes live on [hash-seisin.xyz](https://hash-seisin.xyz/docs) and need an API key. Unsigned calldata is in [SDK-SEISIN](https://github.com/HASH-SEISIN/SDK-SEISIN).
+- This repository does not host an API or MCP. Keyed escrow routes and MCP live on [hash-seisin.xyz](https://hash-seisin.xyz/docs) and need an API key. Unsigned calldata is in [SDK-SEISIN](https://github.com/HASH-SEISIN/SDK-SEISIN).
 - No audit is claimed here. Read the contract.
 
 ## Tests
